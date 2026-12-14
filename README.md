@@ -4,7 +4,9 @@
 
 **Verify skills. Discover potential.**
 
-*Job-description analysis, resume-to-role skill matching, a structured four-round AI voice interview, and evidence-based candidate reports, all in one workflow.*
+*An AI-assisted recruitment assessment platform combining job-description analysis, resume-to-role skill matching, structured four-round interviews, and evidence-based candidate reports.*
+
+**Created by [Alfiya Ansari](https://github.com/alfiya-ansari-42)**
 
 ![Python](https://img.shields.io/badge/Python-FastAPI-009688?logo=fastapi&logoColor=white)
 ![OpenAI](https://img.shields.io/badge/LLM-OpenAI-412991?logo=openai&logoColor=white)
@@ -17,430 +19,479 @@
 
 ---
 
-## The problem
+## Project overview
 
-Early-stage hiring is slow, inconsistent and hard to trust.
+Early-stage recruitment can be slow and inconsistent. Resumes describe what candidates claim to know, while short screening interviews may not provide enough structured evidence to compare applicants fairly.
 
-- **Resumes are claims, not evidence.** Anyone can write "Advanced Python" or "experience with RAG". Recruiters have no quick way to check whether the skills are real.
-- **Screening interviews vary.** Different interviewers ask different questions, at different levels, and remember answers differently. Two candidates for the same role rarely get a comparable assessment.
-- **Feedback is thin.** A screening decision often ends with "good fit" or "not a fit", with no record of *why*.
+**VeriSkill** is an AI-powered candidate assessment platform designed to make the initial recruitment assessment more structured, transparent and evidence-based.
 
-**VeriSkill structures and documents this first assessment step.** A company uploads a job description and receives an invitation code. Candidates use the code to upload their resume, see how it matches the role, rate their own skills, and complete a **four-round AI interview** by voice or text. The company then gets a **ranked leaderboard** and a **detailed PDF report** for each candidate. Every score in it is tied to evidence from the interview transcript.
+A company uploads a job description, configures an interview and receives a unique invitation code. Candidates use that code to upload their resumes, review how their skills match the role, assess their own proficiency and complete a four-round AI interview by voice or text. The company can then review a candidate leaderboard and download a detailed PDF assessment report.
 
-The guiding principle: **the AI gathers and organises evidence, and people make the decisions.**
+The platform is designed around one central principle:
 
-In this README I'll walk through VeriSkill from both sides, company and candidate, screen by screen, and explain what the code does at each step. The walkthrough uses three sample files included in this repository:
+> **The AI gathers and organises evidence, and people make the decisions.**
 
-- [`Sample_Job_Description_AI_Data_Scientist.pdf`](docs/samples/Sample_Job_Description_AI_Data_Scientist.pdf): a realistic job description for an AI / Data Scientist at a fictional company, *Northstar Digital GmbH*
-- [`Sample_Resume_AI_Data_Scientist.pdf`](docs/samples/Sample_Resume_AI_Data_Scientist.pdf): a fictional resume for *Jordan Miller*
-- [`Sample_Candidate_Assessment_Report.pdf`](docs/samples/Sample_Candidate_Assessment_Report.pdf): the 10-page report VeriSkill generated at the end
+### Key capabilities
 
-### Contents
+- **Job-description analysis:** Identify the role, seniority, required skills and preferred skills.
+- **Resume parsing:** Extract candidate information and skills from PDF and DOCX resumes.
+- **Evidence-based skill matching:** Compare resume evidence with job requirements and explain matched, partially matched and missing skills.
+- **Candidate self-assessment:** Allow candidates to rate their proficiency before the interview.
+- **Four-round AI interview:** Conduct structured interviews covering introduction, technical knowledge, project experience and a real-world case study.
+- **Voice and text responses:** Support recorded spoken answers with transcription as well as typed responses.
+- **Adaptive questions:** Generate questions using the role, resume, skill evidence and previous answers.
+- **Configurable assessment:** Let companies choose interview length, difficulty and competency weightage.
+- **Candidate leaderboard:** Present completed assessments in a company dashboard.
+- **Detailed PDF reports:** Provide competency scores, interview evidence, observations and the complete transcript.
 
-- [The big picture](#the-big-picture)
-- [Part 1: The company side](#part-1-the-company-side)
-- [Part 2: The candidate side](#part-2-the-candidate-side)
-- [Part 3: Results and the assessment report](#part-3-results-and-the-assessment-report)
-- [Design decisions: fairness, privacy and honesty](#design-decisions-fairness-privacy-and-honesty)
-- [Tech stack](#tech-stack)
-- [Project structure](#project-structure)
+The walkthrough uses three fictional sample files included in this repository:
+
+- [Sample job description](docs/samples/Sample_Job_Description_AI_Data_Scientist.pdf) — an AI / Data Scientist role at the fictional company Northstar Digital GmbH.
+- [Sample resume](docs/samples/Sample_Resume_AI_Data_Scientist.pdf) — a fictional candidate resume for Jordan Miller.
+- [Sample candidate assessment report](docs/samples/Sample_Candidate_Assessment_Report.pdf) — the 10-page report generated by VeriSkill.
+
+## Contents
+
+- [The platform at a glance](#the-platform-at-a-glance)
+- [Company workflow](#company-workflow)
+- [Candidate workflow](#candidate-workflow)
+- [Assessment results and PDF report](#assessment-results-and-pdf-report)
+- [Fairness, privacy and responsible use](#fairness-privacy-and-responsible-use)
+- [Technology stack](#technology-stack)
+- [Project structure and file descriptions](#project-structure-and-file-descriptions)
 - [API reference](#api-reference)
-- [Running it locally](#running-it-locally)
+- [Run locally](#run-locally)
 - [Limitations and future work](#limitations-and-future-work)
+- [Author](#author)
 
 ---
 
-## The big picture
+## The platform at a glance
 
-VeriSkill has two user groups that never see each other's screens. They are connected only by an **invitation code**:
+VeriSkill has two user groups: **companies** and **candidates**. They use separate workspaces and are connected through an invitation code.
+
+### End-to-end workflow
 
 ```mermaid
 flowchart LR
-    subgraph Company["🏢 Company"]
-        C1[Verify company access] --> C2[Upload job description<br/>+ configure interview]
-        C2 --> C3[AI analyses the role]
-        C3 --> C4[Invitation code<br/>e.g. VS-51F85B]
-        C9[Leaderboard] --> C10[Download PDF report]
+    subgraph Company["Company workspace"]
+        direction TB
+        C1["Verify company access"] --> C2["Upload job description<br/>and configure interview"]
+        C2 --> C3["AI analyses the role"]
+        C3 --> C4["Create invitation code"]
+        C9["Review candidate leaderboard"] --> C10["Download PDF assessment report"]
     end
 
-    subgraph Candidate["👤 Candidate"]
-        D1[Enter invitation code] --> D2[Upload resume]
-        D2 --> D3[AI skill matching<br/>resume vs. role]
-        D3 --> D4[Self-rate each skill]
-        D4 --> D5[Consent]
-        D5 --> D6[Four-round AI interview<br/>voice or text]
-        D6 --> D7[Thank-you screen<br/><i>no score shown</i>]
+    subgraph Candidate["Candidate workspace"]
+        direction TB
+        D1["Enter invitation code"] --> D2["Upload resume"]
+        D2 --> D3["AI skill matching"]
+        D3 --> D4["Self-assess skills"]
+        D4 --> D5["Give interview consent"]
+        D5 --> D6["Complete four-round interview<br/>by voice or text"]
+        D6 --> D7["Interview completion<br/>No score shown"]
     end
 
-    C4 -. shared with candidate .-> D1
-    D7 -. evaluation stays server-side .-> C9
+    C4 -. "Share code" .-> D1
+    D7 -. "Evaluation remains company-side" .-> C9
 ```
 
-Behind the scenes, a **FastAPI** backend handles document parsing, AI analysis, the interview session and the evaluation. A **React + TypeScript** frontend provides both workspaces. All language-model work (job analysis, skill extraction, matching, interview questions, evaluation) goes through the OpenAI API, and spoken answers are converted to text by a dedicated speech-to-text model.
+### How the platform is organised
+
+- **Company workspace:** Create interview opportunities, configure assessment criteria, share invitations, review candidates and download reports.
+- **Candidate workspace:** Verify an invitation, submit a resume, review skill matching, provide self-assessments and complete the interview.
+- **AI assessment services:** Analyse job descriptions and resumes, prepare interview questions, transcribe spoken responses and evaluate interview evidence.
+- **Reporting:** Present candidate results in a structured format with supporting evidence for human review.
+
+The backend is built with FastAPI, while the frontend uses React and TypeScript. OpenAI services support language-model tasks and speech-to-text transcription.
 
 ---
 
-## Part 1: The company side
+## Company workflow
 
-### 1. Choosing a role
+The company workspace lets a recruiter define the role and assessment criteria before inviting candidates.
 
-Everyone starts on the same welcome screen. The AI assistant asks one question: *are you here on behalf of a company, or are you a candidate?* Below it, a short overview explains the four stages: job analysis, resume matching, four-round AI interview, and evaluation and reporting. A privacy notice makes clear from the start that **scores and reports go to the company, not to the candidate's screen**.
+### 1. Welcome and role selection
+
+Users start on a shared welcome screen and choose whether they are accessing VeriSkill as a company or as a candidate. The introduction explains the main assessment stages and clarifies that scores and reports are available to the company, not displayed to candidates.
 
 ![Welcome screen](docs/screenshots/01-welcome.png)
 
 ### 2. Company access
 
-Companies verify access with a **company identifier** before they reach the recruitment workspace.
+Companies verify access with a company identifier before entering the recruitment workspace.
 
 ![Company access](docs/screenshots/02-company-access.png)
 
 ![Company identifier entered](docs/screenshots/03-company-identifier.png)
 
-**Behind the scenes:** `POST /api/company/verify` checks the identifier. Every company-only endpoint (creating invitations, listing candidates, downloading reports) checks it again through an `X-Company-Identifier` header, so the candidate side cannot reach company data. In this demo version the identifier is a fixed value (`4242`). See [Limitations](#limitations-and-future-work) for what production use would need.
+In this demo version, the company identifier is a fixed value (`4242`). This is a demonstration access mechanism, not production-grade company authentication.
 
-### 3. The recruitment dashboard
+### 3. Recruitment dashboard
 
-After verification, the company lands on the **Recruitment dashboard**. The top row shows completed interviews, average score, highest score and available reports. On the left, the company creates a new interview opportunity. On the right, the **candidate leaderboard** fills up as candidates finish, refreshing automatically every 10 seconds.
+The Recruitment Dashboard provides an overview of completed interviews, average and highest scores, available reports and the candidate leaderboard. Recruiters can create a new interview opportunity and review candidates as they complete their assessments.
 
 ![Recruitment dashboard](docs/screenshots/04-recruitment-dashboard.png)
 
-### 4. Configuring the interview
+### 4. Configure the interview
 
-This is where the company decides what "a good candidate" means for this role. After uploading the job description (PDF or DOCX), the company sets:
+The company uploads a job description in PDF or DOCX format and configures the interview.
 
-- **Number of questions:** 10, 12, 15, 20, 25 or 30
-- **Technical difficulty:** Beginner, Intermediate or Advanced
-- **Assessment weightage:** how much each competency counts, which must total exactly 100%
+Available settings include:
+
+- **Number of questions:** 10, 12, 15, 20, 25 or 30.
+- **Technical difficulty:** Beginner, Intermediate or Advanced.
+- **Assessment weightage:** The relative importance of each competency, with weights that must total 100%.
 
 ![Interview configuration](docs/screenshots/05-interview-configuration.png)
 
-In this example, the company uploaded the AI / Data Scientist job description and chose **10 questions**, **Intermediate** difficulty, and these weights:
+The example configuration uses 10 questions at Intermediate difficulty.
 
 | Competency | Weight |
-|---|---|
+|---|---:|
 | Technical questions | 30% |
-| Coding & problem solving | 25% |
+| Coding and problem solving | 25% |
 | Project explanation | 25% |
 | Case study | 20% |
+| **Total** | **100%** |
 
-**Behind the scenes:** these weights decide the **interview plan**. In `voice_interview_service.py`, `_build_question_plan()` keeps one question as an **unscored warm-up introduction** and splits the rest across the four competencies in proportion to the weights, using the *largest remainder* method so the numbers always add up:
+The interview plan is saved with the invitation. Candidates using the same invitation therefore receive the same planned question distribution and assessment weights.
 
-```python
-remaining = total - 1                       # one unscored introduction
-exact  = {key: remaining * weights[key] / 100 for key in AREA_INFO}
-quotas = {key: int(value) for key, value in exact.items()}
-# hand out leftover questions to the largest fractional remainders
-```
+### 5. Create and share an invitation
 
-For 10 questions with these weights, the 9 scored questions become **3 technical, 2 coding, 2 project and 2 case study**, which is exactly what the interview later in this walkthrough asks. The configuration is stored with the invitation, so **every candidate using the same code gets the same interview plan**, and candidates cannot change it.
-
-### 5. The invitation code
-
-Clicking **Analyze and create invitation** does two things. The AI analyses the job description (`job_description_analyzer.py`) and extracts the job title, seniority, and required and preferred skills. Then VeriSkill creates a unique **invitation code**:
+After the job description and interview settings are submitted, VeriSkill analyses the role and creates a unique invitation code.
 
 ![Invitation created](docs/screenshots/06-invitation-created.png)
 
-**Behind the scenes:** `invitation_store.py` generates the code with Python's cryptographic `secrets` module (`VS-` followed by 6 random hex characters) and stores the job analysis and interview configuration with it. Codes **expire after 30 days**.
-
-The company now shares `VS-51F85B` with candidates.
+The analysis identifies the job title, seniority, required skills and preferred skills. The company shares the generated invitation code with candidates. In this demo, invitation codes expire after 30 days.
 
 ---
 
-## Part 2: The candidate side
+## Candidate workflow
 
-### 6. Entering the invitation code
+The candidate workspace guides applicants through resume submission, skill matching, self-assessment and the structured interview.
 
-On the candidate side, the first step is the code from the company. The page also tells candidates what to expect (four steps) and how their data is used.
+### 6. Enter the invitation code
+
+Candidates enter the invitation code received from the company. The platform verifies the code and displays the associated opportunity.
 
 ![Candidate invitation page](docs/screenshots/07-candidate-invitation.png)
 
 ![Invitation code entered](docs/screenshots/08-invitation-code-entered.png)
 
-**Behind the scenes:** `POST /api/invitations/verify` normalises the code (trimmed and upper-cased), checks it exists and hasn't expired, and returns the role and its interview configuration. The candidate never sees the full job analysis or the company's weights.
+Candidates can access the opportunity without seeing the company's full internal assessment configuration.
 
-### 7. The candidate profile
+### 7. Candidate profile and resume upload
 
-With the code verified, the role appears as **Verified opportunity: AI / Data Scientist**. The candidate enters their name and uploads a resume (PDF or DOCX).
+After the invitation is verified, candidates enter their name and upload a resume in PDF or DOCX format.
 
 ![Candidate profile](docs/screenshots/09-candidate-profile.png)
 
 ![Analyzing the candidate profile](docs/screenshots/10-analyzing-profile.png)
 
-**Behind the scenes:** `resume_parser.py` extracts the text with **pdfplumber** (PDF) or **python-docx** (DOCX). `skill_extractor.py` then asks the language model to extract the candidate's skills, each with a category such as *Programming Language*, *Technical Tool* or *Professional Methodology*.
+VeriSkill extracts resume text and identifies skills across professional categories, such as programming languages, technical tools and professional methodologies.
 
-### 8. AI skill matching: resume vs. role
+### 8. AI skill matching: resume versus role
 
-This is VeriSkill's first piece of real evidence: a skill-by-skill comparison between the resume and the job requirements.
+VeriSkill compares the skills identified in the resume with the requirements extracted from the job description.
 
 ![AI skill matching](docs/screenshots/13-ai-skill-matching.png)
 
-For the sample resume, VeriSkill reports a **96% overall match**: 11 required skills matched, 1 partially matched, 0 missing. The table shows *why* for every skill. Each row lists the match status, the **exact evidence from the resume** (quoted) and a short assessment. For example, *Model validation* is matched because the resume lists cross-validation and describes time-based validation.
+In the sample assessment, the platform reports an overall match of **96%**. It identifies 11 required skills as matched, one as partially matched and none as missing.
 
-The analysis is also honest about weaker evidence. *Model evaluation metrics* is only **partially matched**, because the skills section claims "model evaluation" without naming specific metrics such as precision, recall or ROC-AUC.
+Each skill includes its match status and supporting resume evidence. For example, Model Validation is supported by references to cross-validation and time-based validation in the sample resume.
 
-Preferred skills are assessed the same way, but kept separate:
+The platform also distinguishes between a skill that is partially supported and one for which direct evidence is not found.
+
+Preferred skills are presented separately from required skills:
 
 ![Preferred skills](docs/screenshots/14-skill-matching-preferred.png)
 
 ![Missing preferred skills and additional candidate skills](docs/screenshots/15-skill-matching-missing.png)
 
-Several preferred skills (PyTorch, TensorFlow, Airflow, cloud ML, data privacy, responsible AI...) are marked **missing**, always with the neutral wording *"No direct evidence identified in the resume."* Skills the candidate has beyond the job description (XGBoost, Power BI, PostgreSQL...) are listed as **additional candidate skills**.
+The sample assessment identifies preferred skills such as PyTorch, TensorFlow, Airflow, cloud ML, data privacy and responsible AI as missing where direct resume evidence is not identified. Additional skills, including XGBoost, Power BI and PostgreSQL, are also displayed.
 
-**Behind the scenes:** `matching_service.py` uses the language model only for the *judgement*, i.e. deciding for each skill whether it is matched, partial or missing, and quoting the evidence. The prompt explicitly forbids the model from calculating the percentage. **The score is computed in Python**, from required skills only:
+The match percentage is calculated from the required-skill assessment. Preferred skills are shown separately and do not reduce the core required-skill match score.
 
-```python
-score = (matched_count + partial_count * 0.5) / total_required * 100
-```
+### 9. Candidate self-assessment
 
-For the sample: (11 + 1 × 0.5) / 12 × 100 = **95.8%, shown as 96%**. Preferred skills are reported but deliberately don't lower the core match score.
-
-### 9. Self-assessed proficiency
-
-Before the interview, the candidate rates **every extracted skill** as Beginner, Intermediate or Advanced. All ratings are required.
+Before the interview, candidates rate each extracted skill as Beginner, Intermediate or Advanced.
 
 ![Skill ratings](docs/screenshots/11-skill-ratings.png)
 
 ![Self-assessed proficiency](docs/screenshots/12-self-assessed-proficiency.png)
 
-As the page says, these ratings **guide question difficulty, but interview answers are evaluated independently**. A self-rating is never treated as proof. Later, the report compares each *declared* level with the *observed* evidence from the interview.
+Self-assessments help guide interview question difficulty. They are not treated as proof of ability: the interview evaluation considers the candidate's demonstrated evidence independently.
+
+The final report compares declared proficiency with what was actually demonstrated during the interview.
 
 ### 10. Consent before the interview
 
-Before the interview starts, the candidate sees the structure (four rounds, with the AI adapting follow-ups to their answers and declared levels) and must give **explicit consent** to microphone use, speech-to-text transcription and AI evaluation.
+Before starting the interview, candidates see an explanation of the interview structure and must provide explicit consent for microphone use, speech-to-text transcription and AI-assisted evaluation.
 
 ![Interview structure and consent](docs/screenshots/16-interview-consent.png)
 
-**Behind the scenes:** recorded audio is sent to `POST /api/voice-interview/transcribe`, written to a temporary file, transcribed by the configured `TRANSCRIPTION_MODEL`, and then **deleted in a `finally` block**, so it is removed even if transcription fails. Only the text transcript is kept for the session.
+Recorded answers are transcribed for evaluation. In the current implementation, temporary audio files are deleted after transcription; the interview transcript is retained for the session and report.
 
-### 11. The four-round AI interview
+### 11. Four-round AI interview
 
-The interview is a conversation with the **VeriSkill AI Interviewer**. The candidate can answer by voice (recorded and transcribed) or by typing, and can review and edit the transcript before submitting. Each question can also be **read aloud**.
+Candidates can respond by recording spoken answers or typing. They can review and edit a transcript before submitting it, and interview questions can be read aloud.
 
 ![AI interview](docs/screenshots/17-ai-interview.png)
 
-The four rounds are:
+The interview covers four rounds:
 
 | Round | Focus | Scored? |
 |---|---|---|
-| **1. Introduction & Experience** | A brief professional introduction | No (warm-up) |
-| **2. Technical Knowledge + Coding & Problem Solving** | Role-specific concepts, then a practical coding, SQL or data task | Yes |
-| **3. Resume Project Deep Dive** | A real project from the resume: contribution, decisions, challenges, outcomes | Yes |
-| **4. Real-World Case Study** | A realistic business scenario: assumptions, risks, trade-offs, validation | Yes |
+| **1. Introduction and Experience** | A brief professional introduction | No — warm-up |
+| **2. Technical Knowledge and Problem Solving** | Role-specific concepts and a practical coding, SQL or data task | Yes |
+| **3. Resume Project Deep Dive** | Candidate contribution, decisions, challenges and outcomes from a real project | Yes |
+| **4. Real-World Case Study** | A business scenario involving assumptions, risks, trade-offs and validation | Yes |
 
-**Behind the scenes:** questions are **not taken from a fixed bank**. For every turn, `_make_question()` builds a prompt from the job description, the resume, the skill-match results, the self-ratings, the conversation so far and the current round's purpose. The model then writes **one** new question. The prompt also includes strict rules:
+Questions are generated in the context of the job description, resume, skill-matching results, self-assessments and previous answers. The interviewer is designed to adapt follow-up questions while keeping them relevant to the role.
 
-```text
-Ask one clear question; adapt to previous answers; ground technical content in the
-job and resume; do not repeat; never ask personal or sensitive questions (age, marital
-status, religion, health, nationality, family details); assess communication only by
-relevance, clarity, reasoning and structure, never accent or vocal traits; do not
-reveal answers or scores.
-```
+The interview guidance also prohibits personal or sensitive questions and instructs the evaluator not to judge accent, vocal traits or native-speaker fluency.
 
-The questions in the sample interview show how specific this gets. After the introduction, the AI asked about the **regional demand-forecasting project** from the resume: how to set up a time-based validation split and avoid data leakage. Later questions asked for a **PostgreSQL query** computing precision, recall and F1 per category, a **pandas transformation** for deduplicating corrected parcel records, a deep dive into the **support-ticket classifier**, and two case studies built around the fictional company in the job description.
+### 12. Finish the interview
 
-### 12. Finishing the interview
-
-When every planned question has been answered, the candidate reviews their responses and clicks **Finish Interview**.
+After completing the planned questions, candidates can review their responses and finish the interview.
 
 ![Interview complete](docs/screenshots/18-interview-complete.png)
 
-The candidate then sees a **thank-you confirmation, and nothing else**. No score, no feedback, no transcript.
+The candidate then sees a thank-you confirmation.
 
 ![Thank you screen](docs/screenshots/19-thank-you.png)
 
-**Behind the scenes:** this is enforced on the server, not just hidden in the interface. `finish_voice_interview()` runs the evaluation and saves the result to the company dashboard store, but returns only:
-
-```python
-return {"session_id": session_id, "status": "completed",
-        "message": "Thank you for completing your interview."}
-```
-
-The evaluation never travels to the candidate's browser.
+**Candidates do not see their scores, evaluation feedback or report in this workflow.** The evaluation is retained for the company-side assessment.
 
 ---
 
-## Part 3: Results and the assessment report
+## Assessment results and PDF report
 
-### 13. The leaderboard
+### 13. Company dashboard and candidate leaderboard
 
-Back on the company side, the completed interview appears on the dashboard within seconds: **Alfiya Ansari**, AI / Data Scientist, **70.3 / 100**, with a **Download** button for the full report. The summary cards update too.
+When the interview is completed, the candidate's assessment becomes available in the company dashboard.
 
 ![Dashboard with results](docs/screenshots/20-dashboard-results.png)
 
-With more candidates, the leaderboard ranks them by score and can be searched and filtered by score range.
+The sample assessment displays a score of **70.3 / 100** for the AI / Data Scientist role. The leaderboard can be used to review and compare completed candidate assessments.
 
-### 14. How the score is calculated
+### 14. How the assessment score is calculated
 
-The evaluation (`_evaluate_interview()`) runs in two stages, keeping AI judgement and arithmetic separate.
+The evaluation combines AI-supported assessment of interview evidence with deterministic score calculation.
 
-**Stage 1: the AI judges the evidence.** The language model receives the role, resume, job description, skills, self-ratings and the **full transcript**. It scores each of the four competencies from 0–100, writes the evidence behind each score, compares declared and observed skill levels, and gives feedback per round.
+The language model evaluates the evidence for each competency and provides structured scores and explanations. The application then applies the competency weights configured by the company.
 
-**Stage 2: Python applies the company's weights.** The model is told explicitly *not* to weight the scores. The application applies the company's percentages deterministically:
-
-```python
-earned = evidence_item["percentage"] * weight / 100.0
-total += earned
-```
-
-For the sample interview:
+The sample interview produces the following result:
 
 | Competency | Weight | Weighted score |
 |---|---:|---:|
-| Technical Knowledge | 30 | 22.8 |
-| Coding & Problem Solving | 25 | 21.5 |
-| Project Explanation | 25 | 15.0 |
-| Case Study | 20 | 11.0 |
-| **Total** | **100** | **70.3** |
+| Technical Knowledge | 30% | 22.8 |
+| Coding and Problem Solving | 25% | 21.5 |
+| Project Explanation | 25% | 15.0 |
+| Case Study | 20% | 11.0 |
+| **Overall score** | **100%** | **70.3 / 100** |
 
-Because the weights come from the invitation, every candidate for this role is scored on exactly the same scale.
+Because the weights are attached to the invitation, candidates applying through the same opportunity are assessed against the same configured weighting.
 
-### 15. The PDF assessment report
+### 15. Detailed PDF assessment report
 
-The company downloads a **10-page PDF report** for each candidate, generated with **ReportLab**. You can read the real report from this walkthrough here: **[Sample_Candidate_Assessment_Report.pdf](docs/samples/Sample_Candidate_Assessment_Report.pdf)**.
+The company can download a **10-page PDF assessment report** generated using ReportLab.
 
-It contains:
+[View the sample candidate assessment report](docs/samples/Sample_Candidate_Assessment_Report.pdf)
 
-1. **Candidate overview:** name, role, completion time, invitation code and the overall score with a short evaluation summary.
-2. **Key observations:** specific strengths and areas for development.
-3. **Round-by-round assessment:** what each round showed.
-4. **Evaluation dimensions:** each competency's score with its evidence.
-5. **Declared vs. observed skills:** each self-rating next to what the interview actually showed, with an *evidence strength* (None, Limited, Moderate...).
-6. **Transcription and evidence note:** caveats about speech-to-text and incomplete answers.
-7. **Complete interview transcript**, for review and traceability.
+The report includes:
 
-### What the sample report shows about the evaluation
+1. **Candidate overview:** Candidate name, role, completion information and overall score.
+2. **Key observations:** Specific strengths and areas for development.
+3. **Round-by-round assessment:** Evidence and observations from each interview round.
+4. **Evaluation dimensions:** Competency scores and supporting interview evidence.
+5. **Declared versus observed skills:** A comparison of self-assessed levels and demonstrated evidence.
+6. **Evidence strength:** An indication of how much support the interview provides for a skill assessment.
+7. **Transcription and evidence notes:** Important caveats about speech-to-text and incomplete answers.
+8. **Interview transcript:** The complete transcript for review and traceability.
 
-The sample run included some imperfect answers. The way the report handles them shows how the evaluation is designed:
+### What the sample report demonstrates
 
-- **It noticed a mismatch, but didn't judge it.** The candidate introduced herself as *Alfiya Ansari* with her own projects, while the uploaded resume belonged to the fictional *Jordan Miller*. The report flags this as a *material difference* and says plainly that the transcript alone cannot establish which details are accurate. It draws no conclusion about the cause.
-- **Self-ratings were tested, not trusted.** The candidate rated SQL as *Beginner*, but wrote a strong PostgreSQL query with safe zero-division handling. The report notes that the exercise is *stronger evidence than the self-rating alone*. In the other direction, PyTorch was rated *Advanced*, but never came up in the interview, so the report records *no evidence*, adding that absence of evidence does not establish lack of ability.
-- **Missing answers count as missing evidence, not failure.** Two questions were answered only with "Next question", and the last answer was cut off. The report treats these as *missing or incomplete evidence*, which explains the lower Project and Case Study scores, and doesn't treat them as proof that the candidate lacks those skills.
-- **No hiring decision.** Every page states that the report supports, and doesn't replace, human review.
+The sample report illustrates several important assessment principles:
 
----
-
-## Design decisions: fairness, privacy and honesty
-
-- **AI judges evidence, Python does the maths.** The skill-match percentage and the weighted interview score are both computed in code from the model's structured judgements. The model is explicitly told not to calculate them, which keeps scores consistent and checkable.
-- **Same plan, same scale.** Question counts, difficulty and weights are fixed per invitation, so all candidates for a role are assessed in the same way.
-- **Self-ratings guide, they don't score.** Declared levels adjust question difficulty, and the report compares them with demonstrated evidence.
-- **Fairness rules in every prompt.** Communication is judged only on clarity, relevance, reasoning and structure, never on accent, pronunciation, vocal tone, perceived confidence or native-speaker fluency. Personal or sensitive questions are forbidden.
-- **Transparency about uncertainty.** Speech-to-text errors, missing answers and insufficient evidence are stated openly instead of being turned into false precision.
-- **Candidates don't see scores.** Evaluations are kept server-side for the company, which is enforced in the API response, not just hidden in the interface.
-- **Consent and data minimisation.** Explicit consent is required before recording, and audio files are deleted right after transcription.
-- **No hiring decisions.** The prompts forbid hiring recommendations, and every report says it supports human judgement.
+- **Differences are flagged, not interpreted as misconduct.** The sample interview introduction uses a different name from the fictional resume. The report identifies the discrepancy without assuming its cause.
+- **Self-ratings are checked against evidence.** A candidate's SQL self-rating can be compared with the quality of a practical SQL response.
+- **No evidence is not the same as no ability.** If a skill such as PyTorch is not demonstrated during the interview, the report records the absence of evidence rather than concluding that the candidate lacks the skill.
+- **Incomplete answers are treated carefully.** Skipped or cut-off responses are identified as missing or incomplete evidence, not definitive proof of inability.
+- **The report does not make the hiring decision.** It is intended to support human review, not replace it.
 
 ---
 
-## Tech stack
+## Fairness, privacy and responsible use
+
+VeriSkill is designed as a decision-support tool. Its assessment outputs should be interpreted by people and considered alongside other relevant recruitment information.
+
+Key design decisions include:
+
+- **Evidence-based assessment:** Skill matches and interview scores are accompanied by supporting evidence where available.
+- **Consistent assessment settings:** Candidates using the same invitation share the same configured interview plan and competency weights.
+- **Self-assessments are not proof:** Candidate-declared skill levels guide question difficulty but are evaluated separately from demonstrated ability.
+- **Fairness-oriented interview guidance:** Prompts prohibit personal or sensitive questions and instruct the system not to judge accent, pronunciation, vocal tone or native-speaker fluency.
+- **Transparent uncertainty:** Transcription errors, skipped questions and insufficient evidence are identified rather than presented as certainty.
+- **Candidate-side separation:** Scores and reports are returned to the company workflow, not displayed on the candidate completion screen.
+- **Consent before recording:** Candidates must consent before microphone use and speech-to-text processing.
+- **Human decision-making:** The platform does not make hiring decisions. Recruiters must review the evidence and consider the wider context.
+
+**Privacy note:** The current demo sends resume and job-description content, interview text and recorded answers for processing by the configured AI services. Audio is temporarily stored for transcription and then deleted by the application, while interview transcripts and assessment results remain available in the active in-memory session. Do not upload real candidate or confidential company information to this demo without appropriate consent, security controls, retention policies and legal review.
+
+---
+
+## Technology stack
 
 | Layer | Technologies |
 |---|---|
 | **Backend** | Python, FastAPI, Uvicorn, Pydantic |
-| **AI** | OpenAI API: a language model for analysis, matching, interviewing and evaluation, and a speech-to-text model for transcription |
-| **Document processing** | pdfplumber (PDF), python-docx (DOCX) |
-| **Reports** | ReportLab (PDF generation) |
-| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS, Lucide icons, Recharts |
+| **AI services** | OpenAI API for job analysis, skill extraction, matching, interview questions and evaluation |
+| **Speech processing** | Speech-to-text model for recorded interview responses |
+| **Document processing** | pdfplumber for PDF, python-docx for DOCX |
+| **PDF reporting** | ReportLab |
+| **Frontend** | React 19, TypeScript, Vite |
+| **UI** | Tailwind CSS, Lucide icons, Recharts |
 | **API communication** | Axios |
-| **Storage** | In-memory Python stores (no database). See [Limitations](#limitations-and-future-work) |
+| **Storage** | In-memory Python stores in the current demo; no database |
 
 ---
 
-## Project structure
+## Project structure and file descriptions
 
-```
-VeriSkill-AI-Powered-Candidate-Assessment-Platform/
-├── backend/
-│   ├── app/
-│   │   ├── main.py                         # FastAPI app, CORS, router registration
-│   │   ├── api/routes/
-│   │   │   ├── company.py                  # Company verification, leaderboard, PDF report
-│   │   │   ├── invitations.py              # Create / verify invitation codes
-│   │   │   ├── job_description.py          # Job-description upload and analysis
-│   │   │   ├── resume.py                   # Resume upload, parsing and skill extraction
-│   │   │   ├── matching.py                 # Resume vs. job skill matching
-│   │   │   ├── voice_interview.py          # Interview start, transcription, answers, finish
-│   │   │   ├── assessment.py · evaluation.py · report.py
-│   │   ├── services/
-│   │   │   ├── job_description_analyzer.py # AI job analysis
-│   │   │   ├── resume_parser.py            # PDF/DOCX text extraction
-│   │   │   ├── skill_extractor.py          # AI skill extraction
-│   │   │   ├── matching_service.py         # AI matching + Python match score
-│   │   │   ├── voice_interview_service.py  # Question plan, adaptive questions, weighted evaluation
-│   │   │   ├── invitation_store.py         # In-memory invitations (30-day expiry)
-│   │   │   ├── company_dashboard_store.py  # In-memory completed results
-│   │   │   ├── report_generator.py · answer_evaluator.py · assessment_generator.py
-│   │   ├── schemas/                        # Pydantic models
-│   │   └── utils/file_handler.py
-│   ├── requirements.txt
-│   └── .env.example
-│
-├── frontend/
-│   ├── src/
-│   │   ├── App.tsx                         # Role selection, company and candidate workspaces
-│   │   ├── pages/                          # Assessments, voice interview, skill matching, ...
-│   │   └── services/api.ts                 # Axios API client
-│   └── package.json
-│
-├── docs/
-│   ├── screenshots/                        # Images used in this README
-│   ├── samples/                            # Sample job description, resume and generated report
-│   ├── COMPANY_CANDIDATE_WORKFLOW.md
-│   ├── FOUR_ROUND_INTERVIEW.md
-│   └── VOICE_INTERVIEW_SETUP.md
-│
-└── README.md
-```
+The repository is organised into a FastAPI backend, a React frontend, and supporting documentation and sample files.
+
+### Backend — `backend/`
+
+| File / folder | Responsibility |
+|---|---|
+| `backend/app/main.py` | Creates the FastAPI application, configures CORS and registers API routes. |
+| `backend/app/api/routes/company.py` | Handles company access, candidate leaderboard and report downloads. |
+| `backend/app/api/routes/invitations.py` | Creates and verifies candidate invitation codes. |
+| `backend/app/api/routes/job_description.py` | Handles job-description uploads and analysis requests. |
+| `backend/app/api/routes/resume.py` | Handles resume upload and candidate profile processing. |
+| `backend/app/api/routes/matching.py` | Provides resume-to-job skill-matching functionality. |
+| `backend/app/api/routes/voice_interview.py` | Manages interview sessions, transcription, answer submission and completion. |
+| `backend/app/api/routes/assessment.py` | Provides assessment-related API operations. |
+| `backend/app/api/routes/evaluation.py` | Handles candidate interview evaluation. |
+| `backend/app/api/routes/report.py` | Provides candidate assessment report generation and access. |
+| `backend/app/services/job_description_analyzer.py` | Analyses job descriptions and identifies role requirements and skills. |
+| `backend/app/services/resume_parser.py` | Extracts text from PDF and DOCX resumes. |
+| `backend/app/services/skill_extractor.py` | Identifies and categorises skills found in candidate resumes. |
+| `backend/app/services/matching_service.py` | Compares candidate skills with job requirements and prepares evidence-based match results. |
+| `backend/app/services/voice_interview_service.py` | Coordinates interview planning, adaptive questions, answer handling and weighted evaluation. |
+| `backend/app/services/invitation_store.py` | Manages invitation codes and their associated job and interview configuration in memory. |
+| `backend/app/services/company_dashboard_store.py` | Stores completed candidate assessment results for the company dashboard in memory. |
+| `backend/app/services/answer_evaluator.py` | Supports evaluation of candidate interview answers. |
+| `backend/app/services/assessment_generator.py` | Prepares structured candidate assessment information. |
+| `backend/app/services/report_generator.py` | Generates downloadable candidate PDF reports. |
+| `backend/app/schemas/` | Contains Pydantic models for API requests and responses. |
+| `backend/app/utils/file_handler.py` | Provides supporting file-handling functionality. |
+| `backend/requirements.txt` | Lists the Python packages required by the backend. |
+| `backend/.env.example` | Provides example backend environment variables. |
+
+### Frontend — `frontend/`
+
+| File / folder | Responsibility |
+|---|---|
+| `frontend/src/App.tsx` | Controls the main application flow, role selection and company and candidate workspaces. |
+| `frontend/src/pages/` | Contains the main pages for company access, recruitment, candidate profiles, skill matching, assessments and interviews. |
+| `frontend/src/services/api.ts` | Configures the frontend API client and communication with the FastAPI backend. |
+| `frontend/package.json` | Defines frontend dependencies and available scripts. |
+
+### Documentation and sample files — `docs/`
+
+| File / folder | Responsibility |
+|---|---|
+| `docs/screenshots/` | Contains the application screenshots used throughout this README. |
+| `docs/samples/Sample_Job_Description_AI_Data_Scientist.pdf` | Fictional job description used for the demonstration. |
+| `docs/samples/Sample_Resume_AI_Data_Scientist.pdf` | Fictional candidate resume used for the demonstration. |
+| `docs/samples/Sample_Candidate_Assessment_Report.pdf` | Example 10-page assessment report generated by VeriSkill. |
+| `docs/COMPANY_CANDIDATE_WORKFLOW.md` | Describes the company and candidate workflows. |
+| `docs/FOUR_ROUND_INTERVIEW.md` | Documents the four-round interview structure. |
+| `docs/VOICE_INTERVIEW_SETUP.md` | Provides information about voice interview setup. |
 
 ---
 
 ## API reference
 
-Interactive docs are available at **http://127.0.0.1:8000/docs** while the backend is running. 🔒 marks endpoints that require the `X-Company-Identifier` header.
+Interactive API documentation is available at **http://127.0.0.1:8000/docs** when the backend is running.
+
+Endpoints marked 🔒 require the `X-Company-Identifier` header.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/api/company/verify` | Verify company access |
-| `POST` 🔒 | `/api/invitations/create` | Create an invitation (job analysis + interview configuration) |
-| `POST` | `/api/invitations/verify` | Verify a candidate's invitation code |
-| `POST` | `/api/job-description/upload` | Upload and analyse a job description |
-| `POST` | `/api/resume/upload` | Upload a resume and extract skills |
-| `POST` | `/api/matching/compare` | Compare resume skills with job requirements |
-| `POST` | `/api/voice-interview/start` | Start an interview session |
-| `POST` | `/api/voice-interview/transcribe` | Transcribe a recorded answer |
-| `POST` | `/api/voice-interview/{session_id}/answer` | Submit an answer, receive the next question |
-| `POST` | `/api/voice-interview/{session_id}/finish` | Finish and evaluate (returns only a confirmation) |
-| `GET` 🔒 | `/api/company/candidates` | Leaderboard of completed candidates |
-| `GET` 🔒 | `/api/company/candidates/{session_id}/report` | Download a candidate's PDF report |
+| `POST` | `/api/company/verify` | Verify company access. |
+| `POST` 🔒 | `/api/invitations/create` | Create an invitation with job analysis and interview configuration. |
+| `POST` | `/api/invitations/verify` | Verify a candidate invitation code. |
+| `POST` | `/api/job-description/upload` | Upload and analyse a job description. |
+| `POST` | `/api/resume/upload` | Upload a resume and extract candidate skills. |
+| `POST` | `/api/matching/compare` | Compare resume skills with job requirements. |
+| `POST` | `/api/voice-interview/start` | Start an interview session. |
+| `POST` | `/api/voice-interview/transcribe` | Transcribe a recorded answer. |
+| `POST` | `/api/voice-interview/{session_id}/answer` | Submit an answer and receive the next question. |
+| `POST` | `/api/voice-interview/{session_id}/finish` | Finish and evaluate an interview; returns a completion confirmation. |
+| `GET` 🔒 | `/api/company/candidates` | Retrieve the company candidate leaderboard. |
+| `GET` 🔒 | `/api/company/candidates/{session_id}/report` | Download a candidate PDF report. |
 
 ---
 
-## Running it locally
+## Run locally
 
-**Prerequisites:** Python 3.11+, Node.js 20+, and an OpenAI API key with access to the configured language and transcription models.
+### Prerequisites
 
-**1. Clone**
+- Python 3.11 or newer
+- Node.js 20 or newer
+- npm
+- An OpenAI API key with access to the configured language and transcription models
+
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/alfiya-ansari-42/VeriSkill-AI-Powered-Candidate-Assessment-Platform.git
 cd VeriSkill-AI-Powered-Candidate-Assessment-Platform
 ```
 
-**2. Backend**
+### 2. Set up the backend
 
 ```bash
 cd backend
 python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+source .venv/bin/activate
+```
+
+On Windows:
+
+```bash
+.venv\Scripts\activate
+```
+
+Install the dependencies:
+
+```bash
 pip install -r requirements.txt
-cp .env.example .env             # then add your OpenAI API key
+```
+
+Create the environment file:
+
+```bash
+cp .env.example .env
+```
+
+Add your OpenAI API key and the other required values to `backend/.env`, following the variables documented in `.env.example`.
+
+Start the backend:
+
+```bash
 python -m uvicorn app.main:app --reload
 ```
 
-The API runs on **http://127.0.0.1:8000**.
+The API will be available at **http://127.0.0.1:8000**.
 
-**3. Frontend** (in a second terminal)
+### 3. Set up the frontend
+
+Open a second terminal:
 
 ```bash
 cd frontend
@@ -448,43 +499,62 @@ npm ci
 npm run dev
 ```
 
-Open **http://localhost:5173**.
+Open **http://localhost:5173** in your browser.
 
-**4. Try the full workflow**
+### 4. Try the complete workflow
 
-1. Choose **I'm a company** and enter the demo identifier **`4242`**.
-2. Upload [`docs/samples/Sample_Job_Description_AI_Data_Scientist.pdf`](docs/samples/Sample_Job_Description_AI_Data_Scientist.pdf), configure the interview, and copy the invitation code.
-3. In a second browser window, choose **I'm a candidate**, enter the code, and upload [`docs/samples/Sample_Resume_AI_Data_Scientist.pdf`](docs/samples/Sample_Resume_AI_Data_Scientist.pdf).
-4. Rate your skills, give consent and complete the interview.
-5. Back in the company dashboard, download the candidate's report.
+1. Choose **I'm a company** and enter the demo identifier `4242`.
+2. Upload [the sample job description](docs/samples/Sample_Job_Description_AI_Data_Scientist.pdf).
+3. Configure the interview and create an invitation code.
+4. In a second browser window, choose **I'm a candidate** and enter the invitation code.
+5. Upload [the sample resume](docs/samples/Sample_Resume_AI_Data_Scientist.pdf).
+6. Review skill matching and rate the extracted skills.
+7. Give interview consent and complete the four-round interview.
+8. Return to the company dashboard and download the candidate report.
 
-> The sample job description, resume and company are **fictional** and were created for testing VeriSkill.
+The sample job description, resume and company are fictional and were created for testing VeriSkill.
 
 ---
 
 ## Limitations and future work
 
-**Current limitations (demo scope)**
+### Current limitations
 
-- **No database.** Invitations, interview sessions and results are held in memory and are **cleared when the backend restarts**. Persistent storage with a retention and deletion policy is needed for real use.
-- **Shared demo credential.** Company access uses one fixed identifier (`4242`). Production use needs individual company accounts, secure sessions, role-based authorization and company-scoped data access.
-- **No code execution.** The coding round asks for and evaluates written or spoken solutions, but doesn't run code. A sandboxed code editor and runner would be a separate addition.
-- **Recorded, not real-time, voice.** Answers are recorded and then transcribed. It is not a continuous live voice conversation, and transcription errors are possible.
-- **AI evaluation is an aid, not an authority.** Scores depend on the model's interpretation of the transcript and should always be reviewed by people.
-- **Real candidate data** requires informed consent, appropriate privacy notices and compliance with data-protection law (such as the GDPR) before deployment.
+- **No database:** Invitations, interview sessions and results are stored in memory and are cleared when the backend restarts. Persistent storage and a defined retention and deletion policy are needed for real use.
+- **Shared demo credential:** Company access uses one fixed identifier (`4242`). Production use requires individual company accounts, secure sessions, role-based authorisation and company-scoped data access.
+- **No code execution:** The coding round asks for and evaluates written or spoken solutions but does not execute submitted code.
+- **Recorded rather than live voice:** Answers are recorded and transcribed; the application does not provide a continuous live voice conversation. Transcription errors are possible.
+- **AI evaluation requires review:** Scores depend on the model's interpretation of interview evidence and should always be reviewed by people.
+- **Production privacy requirements:** Real candidate data requires informed consent, appropriate privacy notices, security controls and compliance with applicable data-protection law, including GDPR where relevant.
 
-**Possible next steps**
+### Future improvements
 
-- Persistent storage, company accounts and audit logging
-- A sandboxed coding workspace with automated test cases
-- Calibration of scores across candidates and roles, and bias monitoring
-- Comparison views and exports for hiring teams
-- Multi-language interviews
+- Persistent database storage, individual company accounts and audit logging.
+- A sandboxed coding workspace with automated test cases.
+- Score calibration across candidates and roles, alongside bias monitoring.
+- Candidate comparison views and additional recruitment-team exports.
+- Multi-language interview support.
+- Stronger production authentication, authorisation and data-retention controls.
+
+---
+
+## Author
+
+**Alfiya Ansari**
+
+AI and Data Science Project Developer
+
+- GitHub: [@alfiya-ansari-42](https://github.com/alfiya-ansari-42)
+- Project: [VeriSkill – AI-Powered Candidate Assessment Platform](https://github.com/alfiya-ansari-42/VeriSkill-AI-Powered-Candidate-Assessment-Platform)
 
 ---
 
 <div align="center">
 
-**VeriSkill**: *evidence over claims.*
+**VeriSkill**
+
+*Evidence over claims. People make the decisions.*
+
+**Developed by [Alfiya Ansari](https://github.com/alfiya-ansari-42)**
 
 </div>
